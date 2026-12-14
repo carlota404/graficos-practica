@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Análisis de datos anonimizados</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f0f4f8;
+    margin: 0;
+    color: #263445;
+}
+
+header {
+    background: linear-gradient(135deg, #176b87, #64ccc5);
+    color: white;
+    padding: 35px 20px;
+    text-align: center;
+}
+
+h1 {
+    margin: 0 0 15px;
+}
+
+.resumen {
+    text-align: center;
+    padding: 20px;
+    font-size: 18px;
+}
+
+.contenedor {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 25px;
+    max-width: 1200px;
+    margin: auto;
+    padding: 25px;
+}
+
+.tarjeta {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 5px 15px #00000012;
+}
+
+h2 {
+    text-align: center;
+    font-size: 19px;
+}
+
+.grafico {
+    height: 300px;
+    position: relative;
+}
+
+footer {
+    text-align: center;
+    background: #176b87;
+    color: white;
+    padding: 20px;
+    margin-top: 25px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Visualización de datos anonimizados</h1>
+    <p>Grado en Trabajo Social</p>
+    <p>Práctica de Informática</p>
+    <p>Carlota Cordón Pérez
+
+    </p>
+</header>
+
+<div class="resumen" id="resumen">
+    Cargando datos...
+</div>
+
+<div class="contenedor">
+
+    <div class="tarjeta">
+        <h2>Distribución por población</h2>
+        <div class="grafico">
+            <canvas id="poblacion"></canvas>
+        </div>
+    </div>
+
+    <div class="tarjeta">
+        <h2>Situación laboral</h2>
+        <div class="grafico">
+            <canvas id="laboral"></canvas>
+        </div>
+    </div>
+
+    <div class="tarjeta">
+        <h2>Distribución por grupos de edad</h2>
+        <div class="grafico">
+            <canvas id="edades"></canvas>
+        </div>
+    </div>
+
+    <div class="tarjeta">
+        <h2>Edad media por población</h2>
+        <div class="grafico">
+            <canvas id="media"></canvas>
+        </div>
+    </div>
+
+</div>
+
+<footer>
+    Análisis y visualización de datos anonimizados
+</footer>
+
+<script>
+
+const colores = [
+    "#176b87",
+    "#64ccc5",
+    "#f4a261",
+    "#9b72cf",
+    "#e76f51"
+];
+
+function crearGrafico(id, tipo, etiquetas, valores, titulo) {
+    new Chart(document.getElementById(id), {
+        type: tipo,
+        data: {
+            labels: etiquetas,
+            datasets: [{
+                label: titulo,
+                data: valores,
+                backgroundColor: colores,
+                borderRadius: 6,
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: {
+                duration: 2000,
+                easing: "easeOutQuart"
+            },
+            plugins: {
+                legend: {
+                    display: tipo === "pie" || tipo === "doughnut",
+                    position: "bottom"
+                }
+            },
+            scales: tipo === "bar" ? {
+                y: {
+                    beginAtZero: true
+                }
+            } : {}
+        }
+    });
+}
+
+Papa.parse("datos/datos.csv", {
+    download: true,
+    header: true,
+    skipEmptyLines: true,
+
+    complete: function(resultado) {
+
+        const datos = resultado.data;
+
+        const poblaciones = {};
+        const laboral = {};
+        const gruposEdad = {
+            "Menores de 18": 0,
+            "18-29 años": 0,
+            "30-44 años": 0,
+            "45-64 años": 0,
+            "65 o más": 0
+        };
+
+        const sumaEdades = {};
+
+        datos.forEach(persona => {
+
+            const poblacion = persona["Población"].trim();
+            const edad = Number(persona["Edad"]);
+
+            let situacion = persona["Situación laboral"].trim();
+
+            if (situacion === "Activo" || situacion === "Activa") {
+                situacion = "En activo";
+            }
+
+            if (situacion === "Desempleado" || situacion === "Desempleada") {
+                situacion = "Desempleo";
+            }
+
+            if (situacion === "Jubilado" || situacion === "Jubilada") {
+                situacion = "Jubilación";
+            }
+
+            poblaciones[poblacion] = (poblaciones[poblacion] || 0) + 1;
+
+            laboral[situacion] = (laboral[situacion] || 0) + 1;
+
+            sumaEdades[poblacion] = (sumaEdades[poblacion] || 0) + edad;
+
+            if (edad < 18) gruposEdad["Menores de 18"]++;
+            else if (edad < 30) gruposEdad["18-29 años"]++;
+            else if (edad < 45) gruposEdad["30-44 años"]++;
+            else if (edad < 65) gruposEdad["45-64 años"]++;
+            else gruposEdad["65 o más"]++;
+
+        });
+
+        const medias = Object.keys(poblaciones).map(
+            p => Number((sumaEdades[p] / poblaciones[p]).toFixed(1))
+        );
+
+        document.getElementById("resumen").textContent =
+            "Total de personas analizadas: " + datos.length +
+            " | Poblaciones: " + Object.keys(poblaciones).length;
+
+        crearGrafico(
+            "poblacion",
+            "bar",
+            Object.keys(poblaciones),
+            Object.values(poblaciones),
+            "Número de personas"
+        );
+
+        crearGrafico(
+            "laboral",
+            "doughnut",
+            Object.keys(laboral),
+            Object.values(laboral),
+            "Situación laboral"
+        );
+
+        crearGrafico(
+            "edades",
+            "pie",
+            Object.keys(gruposEdad),
+            Object.values(gruposEdad),
+            "Grupos de edad"
+        );
+
+        crearGrafico(
+            "media",
+            "bar",
+            Object.keys(poblaciones),
+            medias,
+            "Edad media"
+        );
+    },
+
+    error: function() {
+        document.getElementById("resumen").textContent =
+            "No se ha podido cargar el archivo CSV.";
+    }
+});
+
+</script>
+
+</body>
+</html>
