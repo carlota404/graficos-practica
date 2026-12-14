@@ -1,1 +1,1 @@
-# graficos-pr-ctica
+# graficos-practica
